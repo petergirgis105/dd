@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PsyResearch DB | Psychology Research Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .sidebar-link.active { background-color: #1e293b; color: #fff; border-right: 3px solid #3b82f6; }
+        .sidebar-link:hover:not(.active) { background-color: #334155; color: #e2e8f0; }
+        .modal { transition: opacity 0.25s ease; }
+        .modal-content { transition: transform 0.25s ease; }
+        .modal.hidden { opacity: 0; pointer-events: none; }
+        .modal.hidden .modal-content { transform: scale(0.95); }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .status-badge { @apply px-2.5 py-0.5 rounded-full text-xs font-semibold; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 900: '#1e3a8a' },
+                        slate: { 850: '#172554' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col flex-shrink-0 transition-all duration-300" id="sidebar">
+            <div class="h-16 flex items-center px-6 border-b border-slate-800">
+                <i data-lucide="brain-circuit" class="w-7 h-7 text-blue-400 mr-3"></i>
+                <span class="text-lg font-bold text-white tracking-tight">PsyResearch</span>
+            </div>
+            <nav class="flex-1 overflow-y-auto py-4 space-y-1">
+                <a href="#" onclick="navigate('dashboard')" id="nav-dashboard" class="sidebar-link active flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 mr-3"></i> Dashboard
+                </a>
+                <a href="#" onclick="navigate('studies')" id="nav-studies" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="book-open" class="w-5 h-5 mr-3"></i> Studies
+                </a>
+                <a href="#" onclick="navigate('researchers')" id="nav-researchers" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="users" class="w-5 h-5 mr-3"></i> Researchers
+                </a>
+                <a href="#" onclick="navigate('participants')" id="nav-participants" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="user-circle" class="w-5 h-5 mr-3"></i> Participants
+                </a>
+                <a href="#" onclick="navigate('assignments')" id="nav-assignments" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="clipboard-list" class="w-5 h-5 mr-3"></i> Assignments
+                </a>
+                <a href="#" onclick="navigate('ethics')" id="nav-ethics" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="shield-check" class="w-5 h-5 mr-3"></i> Ethics Approval
+                </a>
+                <a href="#" onclick="navigate('credits')" id="nav-credits" class="sidebar-link flex items-center px-6 py-3 text-sm font-medium transition-colors">
+                    <i data-lucide="clock" class="w-5 h-5 mr-3"></i> Credit Hours
+                </a>
+            </nav>
+            <div class="p-4 border-t border-slate-800">
+                <div class="bg-slate-800 rounded-lg p-3">
+                    <p class="text-xs text-slate-400 mb-1">System Status</p>
+                    <div class="flex items-center">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 mr-2"></span>
+                        <span class="text-xs font-medium text-white">Database Online</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <!-- Top Header -->
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 flex-shrink-0">
+                <div class="flex items-center flex-1">
+                    <h2 id="page-title" class="text-xl font-semibold text-slate-800">Dashboard</h2>
+                    <span id="page-subtitle" class="ml-3 text-sm text-slate-500 hidden sm:inline-block">Overview of psychology research operations</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="relative">
+                        <i data-lucide="search" class="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4"></i>
+                        <input type="text" id="global-search" placeholder="Search across database..." 
+                            class="pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-64 transition-shadow">
+                    </div>
+                    <button class="p-2 text-slate-400 hover:text-slate-600 transition-colors relative">
+                        <i data-lucide="bell" class="w-5 h-5"></i>
+                        <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+                    </button>
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shadow-md">
+                        PA
+                    </div>
+                </div>
+            </header>
+
+            <!-- Scrollable Content -->
+            <main class="flex-1 overflow-y-auto p-8" id="main-container">
+                <!-- Dynamic content injected here -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Universal Modal -->
+    <div id="modal-overlay" class="modal hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <h3 id="modal-title" class="text-lg font-semibold text-slate-800">Details</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="modal-body" class="p-6 overflow-y-auto">
+                <!-- Modal body content -->
+            </div>
+            <div id="modal-footer" class="px-6 py-4 border-t border-slate-100 bg-slate-50 rounded-b-xl flex justify-end space-x-3">
+                <!-- Modal footer buttons -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= DATA LAYER =================
+        const DB = {
+            researchers: [
+                { researcher_id: 1, first_name: 'Peter', last_name: 'Anderson', department: 'Clinical Psychology', email: 'peter.anderson@university.edu' },
+                { researcher_id: 2, first_name: 'Sarah', last_name: 'Bennett', department: 'Cognitive Psychology', email: 'sarah.bennett@university.edu' },
+                { researcher_id: 3, first_name: 'Michael', last_name: 'Chen', department: 'Developmental Psychology', email: 'michael.chen@university.edu' },
+                { researcher_id: 4, first_name: 'Emily', last_name: 'Davis', department: 'Neuropsychology', email: 'emily.davis@university.edu' },
+                { researcher_id: 5, first_name: 'James', last_name: 'Evans', department: 'Social Psychology', email: 'james.evans@university.edu' }
+            ],
+            ethics_approval: [
+                { ethics_approval_id: 1, approval_code: 'ETH-2024-001', approval_date: '2024-01-15', expiry_date: '2026-01-15' },
+                { ethics_approval_id: 2, approval_code: 'ETH-2024-042', approval_date: '2024-03-22', expiry_date: '2026-03-22' },
+                { ethics_approval_id: 3, approval_code: 'ETH-2024-089', approval_date: '2024-06-10', expiry_date: '2026-06-10' },
+                { ethics_approval_id: 4, approval_code: 'ETH-2024-156', approval_date: '2024-09-05', expiry_date: '2026-09-05' },
+                { ethics_approval_id: 5, approval_code: 'ETH-2025-003', approval_date: '2025-01-10', expiry_date: '2027-01-10' }
+            ],
+            studies: [
+                { study_id: 1, study_name: 'Impact of Sleep Deprivation on Cognitive Performance', description: 'Investigating how 24-hour sleep deprivation affects working memory and attention in young adults.', start_date: '2024-02-01', end_date: '2024-08-01', researcher_id: 2, ethics_approval_id: 1 },
+                { study_id: 2, study_name: 'Childhood Trauma and Adult Attachment Styles', description: 'Longitudinal analysis of attachment patterns in adults with documented early childhood adversity.', start_date: '2024-04-01', end_date: '2025-04-01', researcher_id: 1, ethics_approval_id: 2 },
+                { study_id: 3, study_name: 'Mindfulness Meditation for Academic Stress Reduction', description: 'Randomized controlled trial of 8-week mindfulness intervention among undergraduate students.', start_date: '2024-06-15', end_date: '2024-12-15', researcher_id: 5, ethics_approval_id: 3 },
+                { study_id: 4, study_name: 'Neural Correlates of Decision Making Under Uncertainty', description: 'fMRI study examining brain activation during probabilistic gambling tasks.', start_date: '2024-10-01', end_date: '2025-10-01', researcher_id: 4, ethics_approval_id: 4 },
+                { study_id: 5, study_name: 'Peer Influence on Adolescent Risk-Taking Behavior', description: 'Observational study measuring risk-taking in social vs. solitary contexts among teenagers.', start_date: '2025-01-20', end_date: '2025-07-20', researcher_id: 3, ethics_approval_id: 5 }
+            ],
+            participants: [
+                { participant_id: 1, first_name: 'Alice', last_name: 'Johnson', email: 'alice.johnson@email.com', dob: '1998-05-12', phone_number: '+1-555-0101', gender: 'Female' },
+                { participant_id: 2, first_name: 'Robert', last_name: 'Smith', email: 'robert.smith@email.com', dob: '1995-08-23', phone_number: '+1-555-0102', gender: 'Male' },
+                { participant_id: 3, first_name: 'Maria', last_name: 'Garcia', email: 'maria.garcia@email.com', dob: '2000-01-30', phone_number: '+1-555-0103', gender: 'Female' },
+                { participant_id: 4, first_name: 'David', last_name: 'Brown', email: 'david.brown@email.com', dob: '1997-11-05', phone_number: '+1-555-0104', gender: 'Male' },
+                { participant_id: 5, first_name: 'Jennifer', last_name: 'Wilson', email: 'jennifer.wilson@email.com', dob: '1999-03-18', phone_number: '+1-555-0105', gender: 'Female' },
+                { participant_id: 6, first_name: 'Thomas', last_name: 'Miller', email: 'thomas.miller@email.com', dob: '1996-07-09', phone_number: '+1-555-0106', gender: 'Male' },
+                { participant_id: 7, first_name: 'Lisa', last_name: 'Taylor', email: 'lisa.taylor@email.com', dob: '2001-09-14', phone_number: '+1-555-0107', gender: 'Female' },
+                { participant_id: 8, first_name: 'Christopher', last_name: 'Anderson', email: 'chris.anderson@email.com', dob: '1994-12-02', phone_number: '+1-555-0108', gender: 'Male' },
+                { participant_id: 9, first_name: 'Amanda', last_name: 'Thomas', email: 'amanda.thomas@email.com', dob: '1998-04-27', phone_number: '+1-555-0109', gender: 'Female' },
+                { participant_id: 10, first_name: 'Matthew', last_name: 'Jackson', email: 'matthew.jackson@email.com', dob: '1997-06-15', phone_number: '+1-555-0110', gender: 'Male' }
+            ],
+            assignments: [
+                { assignment_id: 1, assignment_date: '2024-02-10', completion_status: 'Completed', participant_id: 1, study_id: 1 },
+                { assignment_id: 2, assignment_date: '2024-02-12', completion_status: 'Completed', participant_id: 2, study_id: 1 },
+                { assignment_id: 3, assignment_date: '2024-02-15', completion_status: 'Withdrawn', participant_id: 3, study_id: 1 },
+                { assignment_id: 4, assignment_date: '2024-04-20', completion_status: 'Completed', participant_id: 4, study_id: 2 },
+                { assignment_id: 5, assignment_date: '2024-04-22', completion_status: 'Under progress', participant_id: 5, study_id: 2 },
+                { assignment_id: 6, assignment_date: '2024-04-25', completion_status: 'Under progress', participant_id: 6, study_id: 2 },
+                { assignment_id: 7, assignment_date: '2024-06-25', completion_status: 'Completed', participant_id: 7, study_id: 3 },
+                { assignment_id: 8, assignment_date: '2024-06-28', completion_status: 'Completed', participant_id: 8, study_id: 3 },
+                { assignment_id: 9, assignment_date: '2024-07-01', completion_status: 'Under progress', participant_id: 9, study_id: 3 },
+                { assignment_id: 10, assignment_date: '2024-10-15', completion_status: 'Completed', participant_id: 10, study_id: 4 },
+                { assignment_id: 11, assignment_date: '2024-10-18', completion_status: 'Under progress', participant_id: 1, study_id: 4 },
+                { assignment_id: 12, assignment_date: '2025-01-25', completion_status: 'Under progress', participant_id: 3, study_id: 5 },
+                { assignment_id: 13, assignment_date: '2025-01-28', completion_status: 'Under progress', participant_id: 5, study_id: 5 }
+            ],
+            credit_hours_log: [
+                { log_id: 1, hours_awarded: 2, award_date: '2024-02-10', assignment_id: 1 },
+                { log_id: 2, hours_awarded: 2, award_date: '2024-02-12', assignment_id: 2 },
+                { log_id: 3, hours_awarded: 5, award_date: '2024-04-20', assignment_id: 4 },
+                { log_id: 4, hours_awarded: 3, award_date: '2024-06-25', assignment_id: 7 },
+                { log_id: 5, hours_awarded: 3, award_date: '2024-06-28', assignment_id: 8 },
+                { log_id: 6, hours_awarded: 4, award_date: '2024-10-15', assignment_id: 10 },
+                { log_id: 7, hours_awarded: 1, award_date: '2024-02-15', assignment_id: 3 }
+            ]
+        };
+
+        let currentView = 'dashboard';
+        let sortConfig = { key: null, direction: 'asc' };
+
+        // ================= HELPERS =================
+        const getResearcher = id => DB.researchers.find(r => r.researcher_id === id);
+        const getStudy = id => DB.studies.find(s => s.study_id === id);
+        const getParticipant = id => DB.participants.find(p => p.participant_id === id);
+        const getEthics = id => DB.ethics_approval.find(e => e.ethics_approval_id === id);
+        const getAssignment = id => DB.assignments.find(a => a.assignment_id === id);
+
+        const fmtDate = d => d ? new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A';
+        const today = new Date('2026-05-20'); // Using current context date
+
+        const isEthicsActive = expiry => new Date(expiry) >= today;
+        const isStudyActive = (start, end) => new Date(start) <= today && new Date(end) >= today;
+
+        const statusBadge = status => {
+            const map = {
+                'Completed': 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+                'Under progress': 'bg-amber-100 text-amber-700 border border-amber-200',
+                'Withdrawn': 'bg-rose-100 text-rose-700 border border-rose-200',
+                'Active': 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+                'Expired': 'bg-slate-100 text-slate-600 border border-slate-200'
+            };
+            return `<span class="status-badge ${map[status] || map['Active']}">${status}</span>`;
+        };
+
+        // ================= NAVIGATION =================
+        function navigate(view) {
+            currentView = view;
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + view)?.classList.add('active');
+
+            const titles = {
+                dashboard: ['Dashboard', 'Overview of psychology research operations'],
+                studies: ['Studies', 'Manage research studies and protocols'],
+                researchers: ['Researchers', 'Directory of research staff'],
+                participants: ['Participants', 'Volunteer and subject management'],
+                assignments: ['Assignments', 'Study-participant allocations'],
+                ethics: ['Ethics Approval', 'Compliance and approval tracking'],
+                credits: ['Credit Hours', 'Participant compensation logs']
+            };
+            document.getElementById('page-title').textContent = titles[view][0];
+            document.getElementById('page-subtitle').textContent = titles[view][1];
+
+            render();
+        }
+
+        function render() {
+            const container = document.getElementById('main-container');
+            container.innerHTML = '';
+            if (currentView === 'dashboard') renderDashboard(container);
+            else renderTableView(container, currentView);
+            lucide.createIcons();
+        }
+
+        // ================= DASHBOARD =================
+        function renderDashboard(container) {
+            const totalCredits = DB.credit_hours_log.reduce((sum, c) => sum + c.hours_awarded, 0);
+            const activeStudies = DB.studies.filter(s => isStudyActive(s.start_date, s.end_date)).length;
+            const activeEthics = DB.ethics_approval.filter(e => isEthicsActive(e.expiry_date)).length;
+            const completedAssignments = DB.assignments.filter(a => a.completion_status === 'Completed').length;
+
+            const html = `
+                <div class="fade-in space-y-8">
+                    <!-- Stats Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="p-2 bg-blue-50 rounded-lg"><i data-lucide="book-open" class="w-6 h-6 text-blue-600"></i></div>
+                                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">${activeStudies} Active</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-slate-800">${DB.studies.length}</h3>
+                            <p class="text-sm text-slate-500 mt-1">Total Studies</p>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="p-2 bg-indigo-50 rounded-lg"><i data-lucide="users" class="w-6 h-6 text-indigo-600"></i></div>
+                                <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-1 rounded-full">${DB.participants.length} Enrolled</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-slate-800">${DB.assignments.length}</h3>
+                            <p class="text-sm text-slate-500 mt-1">Total Assignments</p>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="p-2 bg-amber-50 rounded-lg"><i data-lucide="shield-check" class="w-6 h-6 text-amber-600"></i></div>
+                                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">${activeEthics} Valid</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-slate-800">${DB.ethics_approval.length}</h3>
+                            <p class="text-sm text-slate-500 mt-1">Ethics Approvals</p>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="p-2 bg-rose-50 rounded-lg"><i data-lucide="clock" class="w-6 h-6 text-rose-600"></i></div>
+                                <span class="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full">${completedAssignments} Completed</span>
+                            </div>
+                            <h3 class="text-2xl font-bold text-slate-800">${totalCredits}</h3>
+                            <p class="text-sm text-slate-500 mt-1">Credit Hours Awarded</p>
+                        </div>
+                    </div>
+
+                    <!-- Charts & Recent Activity -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-4">Study Assignment Status Distribution</h3>
+                            <div class="h-64"><canvas id="statusChart"></canvas></div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            <h3 class="text-lg font-semibold text-slate-800 mb-4">Recent Activity</h3>
+                            <div class="space-y-4">
+                                ${DB.assignments.slice().reverse().slice(0, 5).map(a => {
+                                    const p = getParticipant(a.participant_id);
+                                    const s = getStudy(a.study_id);
+                                    return `
+                                    <div class="flex items-start space-x-3 pb-3 border-b border-slate-50 last:border-0">
+                                        <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <i data-lucide="user" class="w-4 h-4 text-slate-500"></i>
+                                        </div>
+                                        <div>
+                                            <p class="text-sm font-medium text-slate-800">${p.first_name} ${p.last_name}</p>
+                                            <p class="text-xs text-slate-500">${a.completion_status} · ${s.study_name.substring(0, 30)}...</p>
+                                            <p class="text-xs text-slate-400 mt-0.5">${fmtDate(a.assignment_date)}</p>
+                                        </div>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Studies Overview Table -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                            <h3 class="text-lg font-semibold text-slate-800">Active Studies Overview</h3>
+                            <button onclick="navigate('studies')" class="text-sm text-blue-600 hover:text-blue-700 font-medium">View All</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-500 font-medium">
+                                    <tr>
+                                        <th class="px-6 py-3">Study Name</th>
+                                        <th class="px-6 py-3">Researcher</th>
+                                        <th class="px-6 py-3">Period</th>
+                                        <th class="px-6 py-3">Status</th>
+                                        <th class="px-6 py-3">Participants</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${DB.studies.map(s => {
+                                        const r = getResearcher(s.researcher_id);
+                                        const count = DB.assignments.filter(a => a.study_id === s.study_id).length;
+                                        const active = isStudyActive(s.start_date, s.end_date);
+                                        return `<tr class="hover:bg-slate-50 transition-colors">
+                                            <td class="px-6 py-4 font-medium text-slate-800">${s.study_name}</td>
+                                            <td class="px-6 py-4 text-slate-600">${r.first_name} ${r.last_name}</td>
+                                            <td class="px-6 py-4 text-slate-500">${fmtDate(s.start_date)} - ${fmtDate(s.end_date)}</td>
+                                            <td class="px-6 py-4">${statusBadge(active ? 'Active' : 'Expired')}</td>
+                                            <td class="px-6 py-4 text-slate-600">${count} assigned</td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+
+            // Render Chart
+            setTimeout(() => {
+                const ctx = document.getElementById('statusChart');
+                if (!ctx) return;
+                const counts = { 'Completed': 0, 'Under progress': 0, 'Withdrawn': 0 };
+                DB.assignments.forEach(a => counts[a.completion_status]++);
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Completed', 'Under Progress', 'Withdrawn'],
+                        datasets: [{
+                            label: 'Assignments',
+                            data: [counts['Completed'], counts['Under progress'], counts['Withdrawn']],
+                            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    }
+                });
+            }, 0);
+        }
+
+        // ================= TABLE VIEWS =================
+        function renderTableView(container, entity) {
+            const config = {
+                studies: { title: 'Studies', cols: ['ID', 'Study Name', 'Researcher', 'Ethics Code', 'Period', 'Status', 'Actions'], data: DB.studies },
+                researchers: { title: 'Researchers', cols: ['ID', 'Name', 'Department', 'Email', 'Studies Led', 'Actions'], data: DB.researchers },
+                participants: { title: 'Participants', cols: ['ID', 'Name', 'Email', 'Gender', 'DOB', 'Assignments', 'Actions'], data: DB.participants },
+                assignments: { title: 'Assignments', cols: ['ID', 'Date', 'Participant', 'Study', 'Status', 'Credits', 'Actions'], data: DB.assignments },
+                ethics: { title: 'Ethics Approval', cols: ['ID', 'Code', 'Approved', 'Expires', 'Status', 'Studies', 'Actions'], data: DB.ethics_approval },
+                credits: { title: 'Credit Hours Log', cols: ['ID', 'Hours', 'Award Date', 'Participant', 'Study', 'Actions'], data: DB.credit_hours_log }
+            };
+
+            const cfg = config[entity];
+            let rows = cfg.data;
+
+            // Global search filter
+            const query = document.getElementById('global-search').value.toLowerCase();
+            if (query) {
+                rows = rows.filter(row => JSON.stringify(row).toLowerCase().includes(query));
+            }
+
+            // Sorting
+            if (sortConfig.key) {
+                rows = [...rows].sort((a, b) => {
+                    let av = a[sortConfig.key], bv = b[sortConfig.key];
+                    if (typeof av === 'string') av = av.toLowerCase(), bv = bv.toLowerCase();
+                    if (av < bv) return sortConfig.direction === 'asc' ? -1 : 1;
+                    if (av > bv) return sortConfig.direction === 'asc' ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            const html = `
+                <div class="fade-in space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <button onclick="openModal('add', '${entity}')" class="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shadow-sm">
+                                <i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add ${cfg.title.slice(0, -1)}
+                            </button>
+                            <span class="text-sm text-slate-500">${rows.length} records found</span>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-500 font-medium border-b border-slate-200">
+                                    <tr>${cfg.cols.map(c => `<th class="px-6 py-3 whitespace-nowrap cursor-pointer hover:text-slate-700 select-none" onclick="sort('${entity}', '${c.toLowerCase().replace(/ /g,'_')}')">${c} ${sortConfig.key === c.toLowerCase().replace(/ /g,'_') ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>`).join('')}</tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${rows.map(row => `<tr class="hover:bg-slate-50 transition-colors">${renderCells(entity, row)}</tr>`).join('')}
+                                    ${rows.length === 0 ? '<tr><td colspan="' + cfg.cols.length + '" class="px-6 py-8 text-center text-slate-400">No records found matching your search.</td></tr>' : ''}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML = html;
+        }
+
+        function renderCells(entity, row) {
+            if (entity === 'studies') {
+                const r = getResearcher(row.researcher_id);
+                const e = getEthics(row.ethics_approval_id);
+                const active = isStudyActive(row.start_date, row.end_date);
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.study_id}</td>
+                    <td class="px-6 py-4 text-slate-700 max-w-xs truncate" title="${row.study_name}">${row.study_name}</td>
+                    <td class="px-6 py-4 text-slate-600">${r.first_name} ${r.last_name}</td>
+                    <td class="px-6 py-4 text-slate-600 font-mono text-xs">${e.approval_code}</td>
+                    <td class="px-6 py-4 text-slate-500 whitespace-nowrap">${fmtDate(row.start_date)} - ${fmtDate(row.end_date)}</td>
+                    <td class="px-6 py-4">${statusBadge(active ? 'Active' : 'Expired')}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="viewDetail('studies', ${row.study_id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                            <button onclick="openModal('edit', 'studies', ${row.study_id})" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="deleteRecord('studies', ${row.study_id})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+            if (entity === 'researchers') {
+                const studyCount = DB.studies.filter(s => s.researcher_id === row.researcher_id).length;
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.researcher_id}</td>
+                    <td class="px-6 py-4 text-slate-700 font-medium">${row.first_name} ${row.last_name}</td>
+                    <td class="px-6 py-4 text-slate-600">${row.department}</td>
+                    <td class="px-6 py-4 text-slate-600">${row.email}</td>
+                    <td class="px-6 py-4 text-slate-600">${studyCount} studies</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="viewDetail('researchers', ${row.researcher_id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                            <button onclick="openModal('edit', 'researchers', ${row.researcher_id})" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+            if (entity === 'participants') {
+                const assignCount = DB.assignments.filter(a => a.participant_id === row.participant_id).length;
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.participant_id}</td>
+                    <td class="px-6 py-4 text-slate-700 font-medium">${row.first_name} ${row.last_name}</td>
+                    <td class="px-6 py-4 text-slate-600">${row.email}</td>
+                    <td class="px-6 py-4 text-slate-600">${row.gender}</td>
+                    <td class="px-6 py-4 text-slate-500">${fmtDate(row.dob)}</td>
+                    <td class="px-6 py-4 text-slate-600">${assignCount}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="viewDetail('participants', ${row.participant_id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                            <button onclick="openModal('edit', 'participants', ${row.participant_id})" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+            if (entity === 'assignments') {
+                const p = getParticipant(row.participant_id);
+                const s = getStudy(row.study_id);
+                const credit = DB.credit_hours_log.find(c => c.assignment_id === row.assignment_id);
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.assignment_id}</td>
+                    <td class="px-6 py-4 text-slate-500 whitespace-nowrap">${fmtDate(row.assignment_date)}</td>
+                    <td class="px-6 py-4 text-slate-700">${p.first_name} ${p.last_name}</td>
+                    <td class="px-6 py-4 text-slate-600 max-w-xs truncate" title="${s.study_name}">${s.study_name}</td>
+                    <td class="px-6 py-4">${statusBadge(row.completion_status)}</td>
+                    <td class="px-6 py-4 text-slate-600 font-medium">${credit ? credit.hours_awarded + ' hrs' : '-'}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="viewDetail('assignments', ${row.assignment_id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                            <button onclick="openModal('edit', 'assignments', ${row.assignment_id})" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="deleteRecord('assignments', ${row.assignment_id})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+            if (entity === 'ethics') {
+                const active = isEthicsActive(row.expiry_date);
+                const studyCount = DB.studies.filter(s => s.ethics_approval_id === row.ethics_approval_id).length;
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.ethics_approval_id}</td>
+                    <td class="px-6 py-4 text-slate-700 font-mono text-xs">${row.approval_code}</td>
+                    <td class="px-6 py-4 text-slate-500">${fmtDate(row.approval_date)}</td>
+                    <td class="px-6 py-4 text-slate-500">${fmtDate(row.expiry_date)}</td>
+                    <td class="px-6 py-4">${statusBadge(active ? 'Active' : 'Expired')}</td>
+                    <td class="px-6 py-4 text-slate-600">${studyCount} studies</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="viewDetail('ethics', ${row.ethics_approval_id})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"><i data-lucide="eye" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+            if (entity === 'credits') {
+                const a = getAssignment(row.assignment_id);
+                const p = a ? getParticipant(a.participant_id) : null;
+                const s = a ? getStudy(a.study_id) : null;
+                return `
+                    <td class="px-6 py-4 font-medium text-slate-800">#${row.log_id}</td>
+                    <td class="px-6 py-4 text-slate-700 font-bold">${row.hours_awarded} hrs</td>
+                    <td class="px-6 py-4 text-slate-500">${fmtDate(row.award_date)}</td>
+                    <td class="px-6 py-4 text-slate-600">${p ? p.first_name + ' ' + p.last_name : 'N/A'}</td>
+                    <td class="px-6 py-4 text-slate-600 max-w-xs truncate">${s ? s.study_name : 'N/A'}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="deleteRecord('credits', ${row.log_id})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition-colors"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>`;
+            }
+        }
+
+        // ================= SORTING =================
+        function sort(entity, key) {
+            if (sortConfig.key === key) {
+                sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortConfig.key = key;
+                sortConfig.direction = 'asc';
+            }
+            render();
+        }
+
+        // ================= DETAIL VIEWS =================
+        function viewDetail(entity, id) {
+            const row = DB[entity].find(r => r[Object.keys(r)[0]] === id); // simplistic ID fetch
+            let content = '';
+
+            if (entity === 'studies') {
+                const r = getResearcher(row.researcher_id);
+                const e = getEthics(row.ethics_approval_id);
+                const assigns = DB.assignments.filter(a => a.study_id === row.study_id);
+                content = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Researcher</p><p class="text-sm font-semibold text-slate-800 mt-1">${r.first_name} ${r.last_name}</p><p class="text-xs text-slate-500">${r.department}</p></div>
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Ethics Approval</p><p class="text-sm font-semibold text-slate-800 mt-1">${e.approval_code}</p><p class="text-xs text-slate-500">Expires ${fmtDate(e.expiry_date)}</p></div>
+                        </div>
+                        <div><p class="text-xs text-slate-500 uppercase tracking-wider mb-2">Description</p><p class="text-sm text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-lg">${row.description}</p></div>
+                        <div><p class="text-xs text-slate-500 uppercase tracking-wider mb-2">Participants (${assigns.length})</p>
+                            <div class="space-y-2">
+                                ${assigns.map(a => {
+                                    const p = getParticipant(a.participant_id);
+                                    return `<div class="flex items-center justify-between bg-white border border-slate-200 p-3 rounded-lg">
+                                        <div class="flex items-center"><div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold mr-3">${p.first_name[0]}${p.last_name[0]}</div>
+                                        <div><p class="text-sm font-medium text-slate-800">${p.first_name} ${p.last_name}</p><p class="text-xs text-slate-500">${p.email}</p></div></div>
+                                        ${statusBadge(a.completion_status)}
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>`;
+            } else if (entity === 'researchers') {
+                const studies = DB.studies.filter(s => s.researcher_id === row.researcher_id);
+                content = `
+                    <div class="space-y-6">
+                        <div class="flex items-center space-x-4">
+                            <div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xl font-bold">${row.first_name[0]}${row.last_name[0]}</div>
+                            <div><h4 class="text-lg font-bold text-slate-800">${row.first_name} ${row.last_name}</h4><p class="text-sm text-slate-500">${row.department}</p><p class="text-sm text-blue-600">${row.email}</p></div>
+                        </div>
+                        <div><p class="text-xs text-slate-500 uppercase tracking-wider mb-2">Led Studies (${studies.length})</p>
+                            <div class="space-y-2">${studies.map(s => `
+                                <div class="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                    <p class="text-sm font-medium text-slate-800">${s.study_name}</p>
+                                    <p class="text-xs text-slate-500">${fmtDate(s.start_date)} - ${fmtDate(s.end_date)}</p>
+                                </div>`).join('')}
+                            </div>
+                        </div>
+                    </div>`;
+            } else if (entity === 'participants') {
+                const assigns = DB.assignments.filter(a => a.participant_id === row.participant_id);
+                const totalCredits = DB.credit_hours_log.filter(c => assigns.some(a => a.assignment_id === c.assignment_id)).reduce((sum, c) => sum + c.hours_awarded, 0);
+                content = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Contact</p><p class="text-sm font-semibold text-slate-800 mt-1">${row.email}</p><p class="text-xs text-slate-500">${row.phone_number}</p></div>
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Demographics</p><p class="text-sm font-semibold text-slate-800 mt-1">${row.gender}</p><p class="text-xs text-slate-500">Born ${fmtDate(row.dob)}</p></div>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-center justify-between">
+                            <span class="text-sm font-medium text-blue-800">Total Credit Hours Earned</span>
+                            <span class="text-2xl font-bold text-blue-600">${totalCredits} hrs</span>
+                        </div>
+                        <div><p class="text-xs text-slate-500 uppercase tracking-wider mb-2">Assignment History</p>
+                            <div class="space-y-2">${assigns.map(a => {
+                                const s = getStudy(a.study_id);
+                                const c = DB.credit_hours_log.find(cr => cr.assignment_id === a.assignment_id);
+                                return `<div class="flex items-center justify-between bg-white border border-slate-200 p-3 rounded-lg">
+                                    <div><p class="text-sm font-medium text-slate-800">${s.study_name}</p><p class="text-xs text-slate-500">${fmtDate(a.assignment_date)}</p></div>
+                                    <div class="flex items-center space-x-3">${statusBadge(a.completion_status)}<span class="text-sm font-semibold text-slate-700">${c ? c.hours_awarded + ' hrs' : '-'}</span></div>
+                                </div>`;
+                            }).join('')}</div>
+                        </div>
+                    </div>`;
+            } else if (entity === 'assignments') {
+                const p = getParticipant(row.participant_id);
+                const s = getStudy(row.study_id);
+                const c = DB.credit_hours_log.find(cr => cr.assignment_id === row.assignment_id);
+                content = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Participant</p><p class="text-sm font-semibold text-slate-800 mt-1">${p.first_name} ${p.last_name}</p><p class="text-xs text-slate-500">${p.email}</p></div>
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Study</p><p class="text-sm font-semibold text-slate-800 mt-1">${s.study_name}</p><p class="text-xs text-slate-500">Led by ${getResearcher(s.researcher_id).last_name}</p></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Status</p><div class="mt-1">${statusBadge(row.completion_status)}</div></div>
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Credit Hours</p><p class="text-sm font-semibold text-slate-800 mt-1">${c ? c.hours_awarded + ' hrs' : 'None awarded'}</p></div>
+                        </div>
+                    </div>`;
+            } else if (entity === 'ethics') {
+                const studies = DB.studies.filter(s => s.ethics_approval_id === row.ethics_approval_id);
+                const active = isEthicsActive(row.expiry_date);
+                content = `
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between bg-slate-50 p-4 rounded-lg border ${active ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}">
+                            <div><p class="text-xs text-slate-500 uppercase tracking-wider">Approval Code</p><p class="text-lg font-mono font-bold ${active ? 'text-emerald-700' : 'text-rose-700'} mt-1">${row.approval_code}</p></div>
+                            <div class="text-right"><p class="text-xs text-slate-500">Status</p><div class="mt-1">${statusBadge(active ? 'Active' : 'Expired')}</div></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Approval Date</p><p class="text-sm font-semibold text-slate-800 mt-1">${fmtDate(row.approval_date)}</p></div>
+                            <div class="bg-slate-50 p-4 rounded-lg"><p class="text-xs text-slate-500 uppercase tracking-wider">Expiry Date</p><p class="text-sm font-semibold text-slate-800 mt-1">${fmtDate(row.expiry_date)}</p></div>
+                        </div>
+                        <div><p class="text-xs text-slate-500 uppercase tracking-wider mb-2">Linked Studies (${studies.length})</p>
+                            <div class="space-y-2">${studies.map(s => `<div class="bg-white border border-slate-200 p-3 rounded-lg text-sm font-medium text-slate-800">${s.study_name}</div>`).join('')}</div>
+                        </div>
+                    </div>`;
+            }
+
+            document.getElementById('modal-title').textContent = 'View Details';
+            document.getElementById('modal-body').innerHTML = content;
+            document.getElementById('modal-footer').innerHTML = `<button onclick="closeModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg hover:bg-slate-200 transition-colors text-sm font-medium">Close</button>`;
+            document.getElementById('modal-overlay').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        // ================= ADD / EDIT MODALS =================
+        function openModal(mode, entity, id = null) {
+            const isEdit = mode === 'edit';
+            const row = isEdit ? DB[entity].find(r => r[Object.keys(r)[0]] === id) : {};
+            let fields = [];
+
+            if (entity === 'studies') {
+                fields = [
+                    { name: 'study_name', label: 'Study Name', type: 'text', val: row.study_name || '' },
+                    { name: 'description', label: 'Description', type: 'textarea', val: row.description || '' },
+                    { name: 'start_date', label: 'Start Date', type: 'date', val: row.start_date || '' },
+                    { name: 'end_date', label: 'End Date', type: 'date', val: row.end_date || '' },
+                    { name: 'researcher_id', label: 'Researcher', type: 'select', options: DB.researchers.map(r => ({v: r.researcher_id, t: r.first_name + ' ' + r.last_name})), val: row.researcher_id || '' },
+                    { name: 'ethics_approval_id', label: 'Ethics Approval', type: 'select', options: DB.ethics_approval.map(e => ({v: e.ethics_approval_id, t: e.approval_code})), val: row.ethics_approval_id || '' }
+                ];
+            } else if (entity === 'researchers') {
+                fields = [
+                    { name: 'first_name', label: 'First Name', type: 'text', val: row.first_name || '' },
+                    { name: 'last_name', label: 'Last Name', type: 'text', val: row.last_name || '' },
+                    { name: 'department', label: 'Department', type: 'text', val: row.department || '' },
+                    { name: 'email', label: 'Email', type: 'email', val: row.email || '' }
+                ];
+            } else if (entity === 'participants') {
+                fields = [
+                    { name: 'first_name', label: 'First Name', type: 'text', val: row.first_name || '' },
+                    { name: 'last_name', label: 'Last Name', type: 'text', val: row.last_name || '' },
+                    { name: 'email', label: 'Email', type: 'email', val: row.email || '' },
+                    { name: 'dob', label: 'Date of Birth', type: 'date', val: row.dob || '' },
+                    { name: 'phone_number', label: 'Phone', type: 'text', val: row.phone_number || '' },
+                    { name: 'gender', label: 'Gender', type: 'select', options: [{v:'Male', t:'Male'},{v:'Female', t:'Female'},{v:'Other', t:'Other'}], val: row.gender || '' }
+                ];
+            } else if (entity === 'assignments') {
+                fields = [
+                    { name: 'assignment_date', label: 'Assignment Date', type: 'date', val: row.assignment_date || '' },
+                    { name: 'participant_id', label: 'Participant', type: 'select', options: DB.participants.map(p => ({v: p.participant_id, t: p.first_name + ' ' + p.last_name})), val: row.participant_id || '' },
+                    { name: 'study_id', label: 'Study', type: 'select', options: DB.studies.map(s => ({v: s.study_id, t: s.study_name})), val: row.study_id || '' },
+                    { name: 'completion_status', label: 'Status', type: 'select', options: [{v:'Under progress', t:'Under progress'},{v:'Completed', t:'Completed'},{v:'Withdrawn', t:'Withdrawn'}], val: row.completion_status || 'Under progress' }
+                ];
+            } else if (entity === 'credits') {
+                fields = [
+                    { name: 'hours_awarded', label: 'Hours Awarded', type: 'number', val: row.hours_awarded || '' },
+                    { name: 'award_date', label: 'Award Date', type: 'date', val: row.award_date || '' },
+                    { name: 'assignment_id', label: 'Assignment', type: 'select', options: DB.assignments.map(a => {
+                        const p = getParticipant(a.participant_id);
+                        const s = getStudy(a.study_id);
+                        return {v: a.assignment_id, t: `#${a.assignment_id} - ${p.last_name} / ${s.study_name.substring(0,20)}`};
+                    }), val: row.assignment_id || '' }
+                ];
+            }
+
+            const formHtml = fields.map(f => {
+                if (f.type === 'textarea') return `<div><label class="block text-sm font-medium text-slate-700 mb-1">${f.label}</label><textarea name="${f.name}" rows="3" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">${f.val}</textarea></div>`;
+                if (f.type === 'select') return `<div><label class="block text-sm font-medium text-slate-700 mb-1">${f.label}</label><select name="${f.name}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white">${f.options.map(o => `<option value="${o.v}" ${f.val == o.v ? 'selected' : ''}>${o.t}</option>`).join('')}</select></div>`;
+                return `<div><label class="block text-sm font-medium text-slate-700 mb-1">${f.label}</label><input type="${f.type}" name="${f.name}" value="${f.val}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"></div>`;
+            }).join('');
+
+            document.getElementById('modal-title').textContent = isEdit ? 'Edit Record' : 'Add New Record';
+            document.getElementById('modal-body').innerHTML = `<form id="record-form" class="space-y-4">${formHtml}</form>`;
+            document.getElementById('modal-footer').innerHTML = `
+                <button onclick="closeModal()" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-sm font-medium">Cancel</button>
+                <button onclick="saveRecord('${entity}', ${isEdit ? id : 'null'})" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium shadow-sm">${isEdit ? 'Save Changes' : 'Create Record'}</button>
+            `;
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+
+        function saveRecord(entity, id) {
+            const form = document.getElementById('record-form');
+            const formData = new FormData(form);
+            const data = {};
+            formData.forEach((v, k) => data[k] = v);
+
+            if (entity === 'studies') {
+                if (id) {
+                    const idx = DB.studies.findIndex(s => s.study_id === id);
+                    Object.assign(DB.studies[idx], data, { study_id: id, researcher_id: parseInt(data.researcher_id), ethics_approval_id: parseInt(data.ethics_approval_id) });
+                } else {
+                    const newId = Math.max(...DB.studies.map(s => s.study_id)) + 1;
+                    DB.studies.push({ ...data, study_id: newId, researcher_id: parseInt(data.researcher_id), ethics_approval_id: parseInt(data.ethics_approval_id) });
+                }
+            } else if (entity === 'researchers') {
+                if (id) {
+                    const idx = DB.researchers.findIndex(r => r.researcher_id === id);
+                    Object.assign(DB.researchers[idx], data, { researcher_id: id });
+                } else {
+                    const newId = Math.max(...DB.researchers.map(r => r.researcher_id)) + 1;
+                    DB.researchers.push({ ...data, researcher_id: newId });
+                }
+            } else if (entity === 'participants') {
+                if (id) {
+                    const idx = DB.participants.findIndex(p => p.participant_id === id);
+                    Object.assign(DB.participants[idx], data, { participant_id: id });
+                } else {
+                    const newId = Math.max(...DB.participants.map(p => p.participant_id)) + 1;
+                    DB.participants.push({ ...data, participant_id: newId });
+                }
+            } else if (entity === 'assignments') {
+                if (id) {
+                    const idx = DB.assignments.findIndex(a => a.assignment_id === id);
+                    Object.assign(DB.assignments[idx], data, { assignment_id: id, participant_id: parseInt(data.participant_id), study_id: parseInt(data.study_id) });
+                } else {
+                    const newId = Math.max(...DB.assignments.map(a => a.assignment_id)) + 1;
+                    DB.assignments.push({ ...data, assignment_id: newId, participant_id: parseInt(data.participant_id), study_id: parseInt(data.study_id) });
+                }
+            } else if (entity === 'credits') {
+                if (id) {
+                    const idx = DB.credit_hours_log.findIndex(c => c.log_id === id);
+                    Object.assign(DB.credit_hours_log[idx], data, { log_id: id, hours_awarded: parseInt(data.hours_awarded), assignment_id: parseInt(data.assignment_id) });
+                } else {
+                    const newId = Math.max(...DB.credit_hours_log.map(c => c.log_id)) + 1;
+                    DB.credit_hours_log.push({ ...data, log_id: newId, hours_awarded: parseInt(data.hours_awarded), assignment_id: parseInt(data.assignment_id) });
+                }
+            }
+            closeModal();
+            render();
+        }
+
+        function deleteRecord(entity, id) {
+            if (!confirm('Are you sure you want to delete this record? Related data may be affected.')) return;
+
+            if (entity === 'studies') {
+                DB.studies = DB.studies.filter(s => s.study_id !== id);
+                DB.assignments = DB.assignments.filter(a => a.study_id !== id); // cascade
+            } else if (entity === 'researchers') {
+                DB.researchers = DB.researchers.filter(r => r.researcher_id !== id);
+            } else if (entity === 'participants') {
+                DB.participants = DB.participants.filter(p => p.participant_id !== id);
+                DB.assignments = DB.assignments.filter(a => a.participant_id !== id); // cascade
+            } else if (entity === 'assignments') {
+                DB.assignments = DB.assignments.filter(a => a.assignment_id !== id);
+                DB.credit_hours_log = DB.credit_hours_log.filter(c => c.assignment_id !== id); // cascade
+            } else if (entity === 'credits') {
+                DB.credit_hours_log = DB.credit_hours_log.filter(c => c.log_id !== id);
+            }
+            render();
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+
+        // ================= SEARCH =================
+        document.getElementById('global-search').addEventListener('input', () => {
+            if (currentView !== 'dashboard') render();
+        });
+
+        // ================= INIT =================
+        window.addEventListener('DOMContentLoaded', () => {
+            navigate('dashboard');
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
